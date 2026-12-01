@@ -1,0 +1,9 @@
+.venv/
+.sisyphus/
+.ruff_cache/
+.pytest_cache/
+**/__pycache__/
+*.egg-info/
+dist/
+build/
+outputs/

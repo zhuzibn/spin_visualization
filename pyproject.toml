@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "spin-visualization"
+version = "0.1.0"
+description = "Read and visualize saved ASTRO atomistic spin trajectories"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "h5py>=3.8",
+    "pyvista>=0.46,<0.50",
+    "vtk>=9.4,<10",
+    "imageio>=2.31",
+    "imageio-ffmpeg>=0.5",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+gui = ["pyvistaqt>=0.11,<0.12", "PySide6>=6.7,<7"]
+
+[project.scripts]
+spin-view = "spin_visualization.cli:main"
+spin-gui = "spin_visualization.gui:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
