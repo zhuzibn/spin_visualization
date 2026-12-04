@@ -46,6 +46,12 @@ Use the fields below where useful; omit inapplicable fields:
 - **Reference:** [Native viewport verification](docs/gui.md#wslg-black-viewport-fix).
 - **Test Strategy:** Reproduced black presentation on Intel D3D12; inspected a direct Windows capture of the fixed maximized window at frame 37; checked PNG and five-frame MP4 exports; 42 tests passed, including a WSL launcher regression.
 
+### [Unreleased — larger grid] | 2026-12-04
+- **Type:** change
+- **Description:** Fit the spin grid closely to the viewport on open/reset, reaching about 93% width in the maximized benchmark view. Resizing preserves manual rotation, pan and relative zoom. Compact status text and edge legends leave more room for the grid; axis labels retain a fixed screen size.
+- **Reference:** [Viewport framing verification](docs/framing.md).
+- **Test Strategy:** Projected-arrow clipping/fill checks across top/oblique presets and landscape/portrait/wide sizes, resize regression, full suite, inspected benchmark images and a direct Windows capture of the WSLg GUI.
+
 ---
 
 ## Section 2: Error & Solution Log

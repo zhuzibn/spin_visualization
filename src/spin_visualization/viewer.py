@@ -68,6 +68,9 @@ class SpinViewer:
         self._build_scene()
         self.set_frame(frame)
         self.set_view(self.view)
+        self._window_size = tuple(self.plotter.window_size)
+        self._resize_observer = self.plotter.render_window.AddObserver(
+            "WindowResizeEvent", self._resize_camera)
 
     def _build_scene(self):
         p = self.plotter
@@ -87,11 +90,11 @@ class SpinViewer:
         p.show_bounds(bounds=(0, xmax, 0, ymax, -pad, pad),
                       xtitle="x (nm)", ytitle="y (nm)", ztitle=" ",
                       show_zaxis=False, show_zlabels=False, n_zlabels=0,
-                      font_size=12, color="#526174",
+                      font_size=16, use_2d=True, color="#526174",
                       location="outer", ticks="outside", all_edges=False)
         p.add_axes(viewport=(0.02, 0.13, 0.15, 0.30), line_width=3,
                    color="#526174", labels_off=False)
-        self._text = p.add_text("", position=(0.03, 0.94), viewport=True, font_size=12,
+        self._text = p.add_text("", position=(0.02, 0.98), viewport=True, font_size=10,
                                 color="#192b43", font="arial", name="status")
         self._text.GetTextProperty().SetVerticalJustificationToTop()
         heading = p.add_text("ASTRO / SIMULATION GRID", position=(0.97, 0.98), viewport=True,
@@ -108,9 +111,10 @@ class SpinViewer:
     def _update_text(self):
         boundary = "periodic" if self.result.boundary == 0 else "open"
         status = "playing" if self.playing else "paused"
-        text = (f"{self.result.path.name}\n{self.time_label}  |  frame {self.frame_index} / {self.result.n_frames - 1}\n"
+        text = (f"{self.result.path.name}" + (f"  |  {status}" if self._controls else "") +
+                f"\n{self.time_label}  |  frame {self.frame_index} / {self.result.n_frames - 1}  |  "
                 f"{self.result.width} x {self.result.length} sites  |  {self.selected.size} shown  |  {boundary}")
-        self._text.SetInput(text + (f"\n{status}" if self._controls else ""))
+        self._text.SetInput(text)
 
     def set_frame(self, index):
         spins = self.result.frame(index).reshape(-1, 3)[self.selected]
@@ -148,15 +152,15 @@ class SpinViewer:
         if self.color == "species":
             self._actor = p.add_mesh(self._mesh, scalars="species", cmap=["#d85442", "#267bb6"],
                                      clim=(0, 1), n_colors=2, show_scalar_bar=False, **kwargs)
-            p.add_text("TM / FeCo", position=(0.80, 0.16), viewport=True,
+            p.add_text("TM / FeCo", position=(0.75, 0.02), viewport=True,
                        font_size=12, color="#d85442", name="legend-tm")
-            p.add_text("RE / Gd", position=(0.80, 0.12), viewport=True,
+            p.add_text("RE / Gd", position=(0.88, 0.02), viewport=True,
                        font_size=12, color="#267bb6", name="legend-gd")
         else:
             self._actor = p.add_mesh(self._mesh, scalars="s_z", cmap="coolwarm", clim=(-1, 1),
-                                     scalar_bar_args={"title": "Spin z", "vertical": True,
-                                                      "position_x": 0.89, "position_y": 0.28,
-                                                      "width": 0.035, "height": 0.4, "n_labels": 3,
+                                     scalar_bar_args={"title": "Spin z", "vertical": False,
+                                                      "position_x": 0.76, "position_y": 0.01,
+                                                      "width": 0.22, "height": 0.08, "n_labels": 3,
                                                       "color": "#192b43", "fmt": "%.1f"}, **kwargs)
         self._actor.prop.interpolation = "phong"
 
@@ -176,8 +180,31 @@ class SpinViewer:
         else:
             self.plotter.view_vector((1.0, -1.6, 1.4), viewup=(0, 0, 1))
         self.plotter.reset_camera(bounds=self.bounds)
-        self.plotter.camera.zoom(0.97)
+        self.plotter.camera.parallel_scale = self._fit_scale(self.plotter.window_size)
         self.plotter.render()
+
+    def _fit_scale(self, size):
+        # Fit in camera coordinates instead of using VTK's bounding sphere.
+        # Reserve an arrow-length envelope in every direction, independent of
+        # the saved frame, so playback does not change the framing.
+        camera = self.plotter.camera
+        right = np.cross(camera.direction, camera.up)
+        right /= np.linalg.norm(right)
+        up = np.cross(right, camera.direction)
+        d = self.result.spacing_m * 1e9
+        grid_size = d * np.maximum([self.result.length - 1, self.result.width - 1], 1)
+        span = np.abs([right[:2], up[:2]]) @ grid_size + 2 * d * self.settings.arrow_scale
+        aspect = max(size[0], 1) / max(size[1], 1)
+        # Leave narrow top/bottom strips for the status, axes and legend.
+        return max(span[1] / 0.88, span[0] / aspect) / (2 * 0.97)
+
+    def _resize_camera(self, *_):
+        size = tuple(self.plotter.window_size)
+        if size != self._window_size:
+            # Retain manual rotation, pan and relative zoom through maximizes
+            # and panel resizes; only compensate for the changed aspect ratio.
+            self.plotter.camera.parallel_scale *= self._fit_scale(size) / self._fit_scale(self._window_size)
+            self._window_size = size
 
     def _safe_frame(self, index):
         try:
@@ -221,11 +248,15 @@ class SpinViewer:
                 self._safe_frame(int(round(value)))
             self._slider = p.add_slider_widget(seek, (0, self.result.n_frames - 1),
                                                value=self.frame_index, title="Saved frame",
-                                               pointa=(0.24, 0.12), pointb=(0.77, 0.12),
-                                               color="#36526c", title_height=0.018, fmt="%.0f",
-                                               slider_width=0.018, tube_width=0.004)
+                                               pointa=(0.38, 0.035), pointb=(0.63, 0.035),
+                                               color="#36526c", title_height=0.012, fmt="%.0f",
+                                               slider_width=0.012, tube_width=0.004)
+            slider_rep = self._slider.GetRepresentation()
+            slider_rep.SetSliderLength(0.015)
+            slider_rep.SetEndCapWidth(0.015)
+            slider_rep.SetLabelHeight(0.012)
         p.add_text("Space: play/pause   |   Left/Right: step   |   C: color   |   T: camera   |   Q: close",
-                   position=(0.19, 0.04), viewport=True, font_size=10, color="#526174", name="controls")
+                   position=(0.19, 0.065), viewport=True, font_size=10, color="#526174", name="controls")
         p.add_key_event("space", self.toggle_play)
         p.add_key_event("Right", lambda: self.step(1))
         p.add_key_event("Left", lambda: self.step(-1))
@@ -256,6 +287,9 @@ class SpinViewer:
                 "coordinates": "x=l*d; y=(W-1-w)*d; z=0; displayed in nm"}
 
     def close(self):
+        if self._resize_observer is not None:
+            self.plotter.render_window.RemoveObserver(self._resize_observer)
+            self._resize_observer = None
         if self._timer_id is not None and self.plotter.iren is not None:
             self.plotter.iren.destroy_timer(self._timer_id)
             self._timer_id = None

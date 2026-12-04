@@ -80,6 +80,13 @@ Use **Open MAT file…**, or open the existing benchmark directly:
 | Timeline | Previous/next, play/pause, frame slider and number, exact saved time and playback FPS |
 | Export | Image width/height, Save PNG, movie first/last frame and frame step, Save MP4 |
 
+Opening a file or choosing **Reset camera** fits the grid closely to the viewport,
+with narrow margins for arrows and labels. The benchmark's oblique view spans
+about 93% of a maximized viewport's width. This is a width/height fit, not 90% of
+the total window area: the grid keeps its proportions, and controls remain
+outside the viewport. Resizing or maximizing preserves manual rotation, pan and
+relative zoom while adjusting the framing to the new aspect ratio.
+
 All frame numbers start at zero. Playback stops at the final frame; pressing
 Play there restarts from frame zero. FPS is a target playback rate and the
 movie presentation rate, not a simulation timestep. Rendering a large scene
@@ -115,7 +122,8 @@ example. It is read without changing or copying the reference:
 .venv/bin/spin-view ../atomistic_v2/benchmark/baseline/current/output/baseline_result.mat
 ```
 
-The viewer starts paused. Mouse drag rotates the scene; the wheel zooms.
+The viewer starts paused with the same close camera framing as the GUI. Mouse
+drag rotates the scene; the wheel zooms. Resizing preserves relative zoom.
 
 | Control | Action |
 | --- | --- |
@@ -260,3 +268,5 @@ a working desktop/X11 session; they exercise actual Qt widgets and timers.
 See [the reader/viewer implementation report](docs/implementation.md) and
 [GUI verification report](docs/gui.md) for tested versions, real-data checks,
 sample artifacts and limitations.
+See [viewport framing verification](docs/framing.md) for camera-fit measurements
+and the visible WSLg window check.

@@ -182,6 +182,7 @@ class SpinWindow(QtWidgets.QMainWindow):
         except Exception:
             self.plotter.clear()
             if old:
+                old.close()
                 self.viewer = SpinViewer(old.result, old.settings, frame=old.frame_index,
                                          plotter=self.plotter)
                 self.plotter.camera = camera
